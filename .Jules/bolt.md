@@ -1,0 +1,3 @@
+## 2025-05-15 - [N+1 query in IngestionBatchSerializer]
+**Learning:** The `IngestionBatchSerializer` includes a `uploaded_by_name` field (SerializerMethodField) that accesses the `uploaded_by` User relationship. This causes an N+1 query problem when serializing multiple batches (e.g., in the Dashboard or Batch History) if `select_related('uploaded_by')` is not used in the QuerySet.
+**Action:** Always include `.select_related('uploaded_by')` when fetching `IngestionBatch` objects for serialization. Added automated performance test `backend/core/tests/test_performance.py` using `CaptureQueriesContext` to prevent regressions.
