@@ -530,9 +530,11 @@ However, I can still analyze your **{m.tenant.name}** sustainability data! Here 
         }, status=400)
     except Exception as e:
         logger.exception("Chatbot request exception")
+        from django.conf import settings
+        detail = str(e) if settings.DEBUG else "Check server logs for details."
         return Response({
             'error': 'AI request failed.',
-            'detail': str(e)
+            'detail': detail
         }, status=500)
 
 
