@@ -1,0 +1,4 @@
+## 2025-05-15 - [Authorization Bypass in Multi-tenant Views]
+**Vulnerability:** Role-Based Access Control (RBAC) was not enforced on write operations in `EmissionRecordViewSet` and `PlantCodeViewSet`, allowing users with 'viewer' role to approve records and delete plant data.
+**Learning:** The application relied on `_get_tenant_membership` only for tenant isolation, but did not consistently use it to enforce role-specific permissions on standard ModelViewSet actions (like `destroy` or custom actions). Raising generic `PermissionError` also required manual `try/except` in views, leading to inconsistent 403 vs 400 responses.
+**Prevention:** Always use DRF's `PermissionDenied` exception for authorization failures to ensure standard 403 responses. Explicitly verify roles in `perform_create`, `perform_update`, `perform_destroy`, and all custom `@action` methods using a centralized helper that supports role validation.
