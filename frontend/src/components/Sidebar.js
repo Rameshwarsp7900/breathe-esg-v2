@@ -11,6 +11,49 @@ const NAV = [
   { key: 'advanced',  label: 'Advanced Sandbox',  icon: '⚛' },
 ];
 
+function NavButton({ item, active, onClick, pendingCount }) {
+  const [isInteracting, setIsInteracting] = useState(false);
+
+  const showActive = active || (!active && isInteracting);
+
+  return (
+    <button
+      onClick={onClick}
+      aria-current={active ? 'page' : undefined}
+      onMouseEnter={() => setIsInteracting(true)}
+      onMouseLeave={() => setIsInteracting(false)}
+      onFocus={() => setIsInteracting(true)}
+      onBlur={() => setIsInteracting(false)}
+      style={{
+        width: '100%', display: 'flex', alignItems: 'center', gap: 10,
+        padding: '10px 14px', borderRadius: 'var(--r)', border: 'none',
+        background: active ? 'var(--indigo-dim)' : isInteracting ? 'var(--bg-hover)' : 'transparent',
+        color: active ? 'var(--indigo)' : isInteracting ? 'var(--text)' : 'var(--text-muted)',
+        cursor: 'pointer', fontSize: 13, fontWeight: active ? 600 : 400,
+        transition: 'all 0.12s ease', textAlign: 'left',
+        fontFamily: 'var(--font)',
+        outline: 'none',
+      }}
+    >
+      <span aria-hidden="true" style={{
+        fontSize: 16, width: 20, textAlign: 'center',
+        color: active ? 'var(--indigo)' : isInteracting ? 'var(--text)' : 'var(--text-dim)',
+        opacity: showActive ? 1 : 0.8
+      }}>
+        {item.icon}
+      </span>
+      {item.label}
+      {item.badge && pendingCount > 0 && (
+        <span style={{
+          marginLeft: 'auto', background: 'var(--amber)', color: '#fff',
+          fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 10,
+          minWidth: 18, textAlign: 'center',
+        }}>{pendingCount > 99 ? '99+' : pendingCount}</span>
+      )}
+    </button>
+  );
+}
+
 export default function Sidebar({ page, setPage }) {
   const { user, currentTenant, tenants, setCurrentTenant, logout } = useAuth();
   const membership = tenants.find(t => t.slug === currentTenant?.slug);
@@ -61,6 +104,7 @@ export default function Sidebar({ page, setPage }) {
           <select 
             value={currentTenant?.slug || ''} 
             onChange={e => setCurrentTenant(tenants.find(t => t.slug === e.target.value))}
+            aria-label="Select organization"
             style={{ width: '100%', marginTop: 10, fontSize: 12, padding: '6px 10px', background: '#fafbfc', border: '1px solid var(--border-mid)' }}
           >
             {tenants.map(t => <option key={t.slug} value={t.slug}>{t.name}</option>)}
@@ -70,52 +114,15 @@ export default function Sidebar({ page, setPage }) {
 
       {/* Navigation Items */}
       <div style={{ flex: 1, padding: '16px 12px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {NAV.map(item => {
-          const active = page === item.key;
-          return (
-            <button 
-              key={item.key} 
-              onClick={() => setPage(item.key)} 
-              style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                padding: '10px 14px', borderRadius: 'var(--r)', border: 'none',
-                background: active ? 'var(--indigo-dim)' : 'transparent',
-                color: active ? 'var(--indigo)' : 'var(--text-muted)',
-                cursor: 'pointer', fontSize: 13, fontWeight: active ? 600 : 400,
-                transition: 'all 0.12s ease', textAlign: 'left',
-                fontFamily: 'var(--font)',
-              }}
-              onMouseEnter={e => {
-                if (!active) {
-                  e.currentTarget.style.background = 'var(--bg-hover)';
-                  e.currentTarget.style.color = 'var(--text)';
-                }
-              }}
-              onMouseLeave={e => {
-                if (!active) {
-                  e.currentTarget.style.background = 'transparent';
-                  e.currentTarget.style.color = 'var(--text-muted)';
-                }
-              }}
-            >
-              <span style={{ 
-                fontSize: 16, width: 20, textAlign: 'center', 
-                color: active ? 'var(--indigo)' : 'var(--text-dim)', 
-                opacity: active ? 1 : 0.8 
-              }}>
-                {item.icon}
-              </span>
-              {item.label}
-              {item.badge && pendingCount > 0 && (
-                <span style={{
-                  marginLeft: 'auto', background: 'var(--amber)', color: '#fff',
-                  fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 10,
-                  minWidth: 18, textAlign: 'center',
-                }}>{pendingCount > 99 ? '99+' : pendingCount}</span>
-              )}
-            </button>
-          );
-        })}
+        {NAV.map(item => (
+          <NavButton
+            key={item.key}
+            item={item}
+            active={page === item.key}
+            onClick={() => setPage(item.key)}
+            pendingCount={pendingCount}
+          />
+        ))}
       </div>
 
       {/* User Footer */}
