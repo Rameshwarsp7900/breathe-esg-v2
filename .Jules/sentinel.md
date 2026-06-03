@@ -1,0 +1,4 @@
+## 2025-05-22 - Shielding Sensitive Actions with RBAC
+**Vulnerability:** Authorization bypass where any authenticated user with tenant membership could perform privileged actions (approve, reject, lock records, manage plant codes) regardless of their assigned role (e.g., Viewer).
+**Learning:** The application lacked explicit role-based checks for state-changing operations, relying only on a generic tenant membership check. Transitioning to `rest_framework.exceptions.PermissionDenied` allows the application to leverage DRF's standard 403 handling globally.
+**Prevention:** Use the enhanced `_get_tenant_membership` helper with the `require_role` parameter for all privileged API actions. Ensure that business logic exceptions (like `PermissionError` for locked records) are still caught and returned as 400s to maintain API contract consistency.
