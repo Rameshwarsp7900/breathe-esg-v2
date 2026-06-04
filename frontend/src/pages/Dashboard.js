@@ -36,6 +36,14 @@ function StatCard({ label, value, sub, color, bg, onClick }) {
     <div
       className="card card-sm"
       onClick={onClick}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={e => {
+        if (onClick && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          onClick();
+        }
+      }}
       style={{
         background: bg || '#ffffff',
         border: '1px solid var(--border)',
@@ -47,7 +55,9 @@ function StatCard({ label, value, sub, color, bg, onClick }) {
         ...(onClick ? { ':hover': { transform: 'translateY(-2px)' } } : {}),
       }}
       onMouseEnter={e => { if (onClick) e.currentTarget.style.transform = 'translateY(-2px)'; if (onClick) e.currentTarget.style.boxShadow = 'var(--shadow-lg)'; }}
-      onMouseLeave={e => { if (onClick) e.currentTarget.style.transform = ''; if (onClick) e.currentTarget.style.boxShadow = ''; }}
+      onMouseLeave={e => { if (onClick && document.activeElement !== e.currentTarget) { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = ''; } }}
+      onFocus={e => { if (onClick) e.currentTarget.style.transform = 'translateY(-2px)'; if (onClick) e.currentTarget.style.boxShadow = 'var(--shadow-lg)'; }}
+      onBlur={e => { if (onClick && !e.currentTarget.matches(':hover')) { e.currentTarget.style.transform = ''; e.currentTarget.style.boxShadow = ''; } }}
     >
       <div>
         <div style={{ fontSize: 10, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6, fontWeight: 600 }}>
