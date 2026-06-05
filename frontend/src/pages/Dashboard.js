@@ -32,10 +32,26 @@ const FACTOR_OPTS = [
 
 function StatCard({ label, value, sub, color, bg, onClick }) {
   const isLong = value && value.toString().length > 9;
+  const [elevated, setElevated] = useState(false);
+  const handleKeyDown = (e) => {
+    if (onClick && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      onClick();
+    }
+  };
+
   return (
     <div
       className="card card-sm"
       onClick={onClick}
+      onKeyDown={handleKeyDown}
+      onFocus={() => onClick && setElevated(true)}
+      onBlur={() => setElevated(false)}
+      onMouseEnter={() => onClick && setElevated(true)}
+      onMouseLeave={() => setElevated(false)}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={onClick ? `View details for ${label}: ${value}` : undefined}
       style={{
         background: bg || '#ffffff',
         border: '1px solid var(--border)',
@@ -44,10 +60,9 @@ function StatCard({ label, value, sub, color, bg, onClick }) {
         justifyContent: 'space-between',
         cursor: onClick ? 'pointer' : 'default',
         transition: 'transform 0.12s, box-shadow 0.12s',
-        ...(onClick ? { ':hover': { transform: 'translateY(-2px)' } } : {}),
+        transform: elevated ? 'translateY(-2px)' : 'none',
+        boxShadow: elevated ? 'var(--shadow-lg)' : 'none',
       }}
-      onMouseEnter={e => { if (onClick) e.currentTarget.style.transform = 'translateY(-2px)'; if (onClick) e.currentTarget.style.boxShadow = 'var(--shadow-lg)'; }}
-      onMouseLeave={e => { if (onClick) e.currentTarget.style.transform = ''; if (onClick) e.currentTarget.style.boxShadow = ''; }}
     >
       <div>
         <div style={{ fontSize: 10, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6, fontWeight: 600 }}>
