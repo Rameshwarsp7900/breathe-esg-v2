@@ -31,11 +31,17 @@ const FACTOR_OPTS = [
 
 
 function StatCard({ label, value, sub, color, bg, onClick }) {
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
   const isLong = value && value.toString().length > 9;
+  const Tag = onClick ? 'button' : 'div';
+  const isActive = (isHovered || isFocused) && onClick;
+
   return (
-    <div
+    <Tag
       className="card card-sm"
       onClick={onClick}
+      aria-label={onClick ? `View ${label}: ${value}` : undefined}
       style={{
         background: bg || '#ffffff',
         border: '1px solid var(--border)',
@@ -44,10 +50,16 @@ function StatCard({ label, value, sub, color, bg, onClick }) {
         justifyContent: 'space-between',
         cursor: onClick ? 'pointer' : 'default',
         transition: 'transform 0.12s, box-shadow 0.12s',
-        ...(onClick ? { ':hover': { transform: 'translateY(-2px)' } } : {}),
+        textAlign: 'left',
+        width: '100%',
+        fontFamily: 'inherit',
+        transform: isActive ? 'translateY(-2px)' : 'none',
+        boxShadow: isActive ? 'var(--shadow-lg)' : undefined,
       }}
-      onMouseEnter={e => { if (onClick) e.currentTarget.style.transform = 'translateY(-2px)'; if (onClick) e.currentTarget.style.boxShadow = 'var(--shadow-lg)'; }}
-      onMouseLeave={e => { if (onClick) e.currentTarget.style.transform = ''; if (onClick) e.currentTarget.style.boxShadow = ''; }}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onFocus={() => setIsFocused(true)}
+      onBlur={() => setIsFocused(false)}
     >
       <div>
         <div style={{ fontSize: 10, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6, fontWeight: 600 }}>
@@ -67,7 +79,7 @@ function StatCard({ label, value, sub, color, bg, onClick }) {
         }} title={String(value)}>{value}</div>
       </div>
       {sub && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8, display: 'flex', alignItems: 'center', gap: 4 }}>{sub}</div>}
-    </div>
+    </Tag>
   );
 }
 
