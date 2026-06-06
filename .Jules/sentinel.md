@@ -1,0 +1,4 @@
+## 2025-05-22 - [RBAC Enforcement & Information Disclosure Masking]
+**Vulnerability:** Information disclosure via unmasked exception details in API responses when `DEBUG=False` and authorization bypass allowing `viewer` role to perform administrative actions (approve, edit, delete).
+**Learning:** Generic `PermissionError` in Django does not automatically trigger a 403 response in DRF unless caught and handled; centralized role verification in helpers like `_get_tenant_membership` is only effective if consistently applied to all mutation-heavy view methods.
+**Prevention:** Always use `rest_framework.exceptions.PermissionDenied` for authorization failures to ensure idiomatic 403 responses. Implement a global exception handler that explicitly masks the `detail` field when `settings.DEBUG` is False.

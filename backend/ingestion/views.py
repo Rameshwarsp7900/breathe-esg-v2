@@ -31,12 +31,12 @@ class IngestFileView(APIView):
     def post(self, request, tenant_slug, source_type):
         # Auth
         try:
-            m = _get_tenant_membership(request.user, tenant_slug)
-        except PermissionError as e:
-            return Response({'error': str(e)}, status=403)
-
-        if m.role == 'viewer':
-            return Response({'error': 'Viewers cannot upload data.'}, status=403)
+            m = _get_tenant_membership(request.user, tenant_slug, require_role=['admin', 'analyst'])
+        except Exception as e:
+            # _get_tenant_membership raises PermissionDenied which is caught by DRF
+            # but here it was explicitly caught to return 403.
+            # PermissionDenied also results in 403.
+            raise e
 
         if source_type not in VALID_SOURCE_TYPES:
             return Response({'error': f"Unknown source type '{source_type}'. "
