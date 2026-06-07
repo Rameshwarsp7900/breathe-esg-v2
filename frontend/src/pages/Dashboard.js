@@ -31,11 +31,21 @@ const FACTOR_OPTS = [
 
 
 function StatCard({ label, value, sub, color, bg, onClick }) {
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
   const isLong = value && value.toString().length > 9;
+  const isInteracting = (isHovered || isFocused) && onClick;
+  const Tag = onClick ? 'button' : 'div';
+
   return (
-    <div
+    <Tag
       className="card card-sm"
+      type={onClick ? "button" : undefined}
       onClick={onClick}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onFocus={() => setIsFocused(true)}
+      onBlur={() => setIsFocused(false)}
       style={{
         background: bg || '#ffffff',
         border: '1px solid var(--border)',
@@ -43,16 +53,22 @@ function StatCard({ label, value, sub, color, bg, onClick }) {
         flexDirection: 'column',
         justifyContent: 'space-between',
         cursor: onClick ? 'pointer' : 'default',
-        transition: 'transform 0.12s, box-shadow 0.12s',
-        ...(onClick ? { ':hover': { transform: 'translateY(-2px)' } } : {}),
+        transition: 'all 0.2s ease',
+        transform: isInteracting ? 'translateY(-3px)' : 'none',
+        boxShadow: isInteracting ? 'var(--shadow-xl)' : 'var(--shadow-lg)',
+        width: '100%',
+        textAlign: 'left',
+        fontFamily: 'inherit',
+        color: 'inherit',
+        padding: '16px',
+        outline: isFocused ? '2px solid var(--indigo)' : 'none',
+        outlineOffset: '2px',
       }}
-      onMouseEnter={e => { if (onClick) e.currentTarget.style.transform = 'translateY(-2px)'; if (onClick) e.currentTarget.style.boxShadow = 'var(--shadow-lg)'; }}
-      onMouseLeave={e => { if (onClick) e.currentTarget.style.transform = ''; if (onClick) e.currentTarget.style.boxShadow = ''; }}
     >
       <div>
         <div style={{ fontSize: 10, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6, fontWeight: 600 }}>
           {label}
-          {onClick && <span style={{ marginLeft: 4, opacity: 0.5, fontSize: 9 }}>↗</span>}
+          {onClick && <span aria-hidden="true" style={{ marginLeft: 4, opacity: 0.5, fontSize: 9 }}>↗</span>}
         </div>
         <div style={{
           fontSize: isLong ? 17 : 23,
@@ -67,7 +83,7 @@ function StatCard({ label, value, sub, color, bg, onClick }) {
         }} title={String(value)}>{value}</div>
       </div>
       {sub && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8, display: 'flex', alignItems: 'center', gap: 4 }}>{sub}</div>}
-    </div>
+    </Tag>
   );
 }
 
