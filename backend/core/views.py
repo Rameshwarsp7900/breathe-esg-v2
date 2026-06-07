@@ -7,6 +7,7 @@ from django.views.decorators.csrf import csrf_exempt
 from rest_framework import viewsets, status
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 
@@ -22,13 +23,16 @@ logger = logging.getLogger(__name__)
 # ── Auth helpers ───────────────────────────────────────────────────────────────
 
 def _get_tenant_membership(user, slug, require_role=None):
-    """Returns membership or raises PermissionError."""
+    """Returns membership or raises PermissionDenied."""
     try:
         m = TenantMembership.objects.select_related('tenant').get(user=user, tenant__slug=slug)
     except TenantMembership.DoesNotExist:
-        raise PermissionError("Access denied to this tenant.")
-    if require_role and m.role != require_role:
-        raise PermissionError(f"Role '{m.role}' cannot perform this action.")
+        raise PermissionDenied("Access denied to this tenant.")
+
+    if require_role:
+        allowed = [require_role] if isinstance(require_role, str) else require_role
+        if m.role not in allowed:
+            raise PermissionDenied(f"Role '{m.role}' cannot perform this action.")
     return m
 
 
@@ -89,7 +93,7 @@ def me_view(request):
 def dashboard_stats(request, tenant_slug):
     try:
         m = _get_tenant_membership(request.user, tenant_slug)
-    except PermissionError as e:
+    except PermissionDenied as e:
         return Response({'error': str(e)}, status=403)
 
     qs = EmissionRecord.objects.filter(tenant=m.tenant)
@@ -194,10 +198,16 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated]
     serializer_class   = EmissionRecordSerializer
 
-    def _membership(self):
+    def _membership(self, require_role=None):
         try:
-            return _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'])
-        except PermissionError:
+            return _get_tenant_membership(
+                self.request.user,
+                self.kwargs['tenant_slug'],
+                require_role=require_role
+            )
+        except PermissionDenied:
+            raise
+        except Exception:
             return None
 
     def get_queryset(self):
@@ -226,6 +236,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'])
     def approve(self, request, tenant_slug=None, pk=None):
+        self._membership(require_role=['admin', 'analyst'])
         record = self.get_object()
         try:
             record.approve(request.user)
@@ -235,6 +246,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'])
     def flag(self, request, tenant_slug=None, pk=None):
+        self._membership(require_role=['admin', 'analyst'])
         record = self.get_object()
         codes = request.data.get('codes', [])
         notes = request.data.get('notes', '')
@@ -248,6 +260,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'])
     def reject(self, request, tenant_slug=None, pk=None):
+        self._membership(require_role=['admin', 'analyst'])
         record = self.get_object()
         try:
             record.reject(request.user, request.data.get('notes', ''))
@@ -257,9 +270,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'])
     def lock(self, request, tenant_slug=None, pk=None):
-        m = self._membership()
-        if m and m.role not in ('admin', 'analyst'):
-            return Response({'error': 'Insufficient role.'}, status=403)
+        self._membership(require_role=['admin', 'analyst'])
         record = self.get_object()
         try:
             record.lock(request.user)
@@ -269,6 +280,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['post'])
     def bulk_approve(self, request, tenant_slug=None):
+        self._membership(require_role=['admin', 'analyst'])
         ids = request.data.get('ids', [])
         if not ids:
             return Response({'error': 'No IDs provided.'}, status=400)
@@ -316,6 +328,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=['post'])
     def bulk_reject(self, request, tenant_slug=None):
         """Bulk reject selected records."""
+        self._membership(require_role=['admin', 'analyst'])
         ids = request.data.get('ids', [])
         notes = request.data.get('notes', '')
         if not ids:
@@ -334,6 +347,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['patch'])
     def edit(self, request, tenant_slug=None, pk=None):
         """Edit raw_quantity or raw_unit with audit trail."""
+        self._membership(require_role=['admin', 'analyst'])
         record = self.get_object()
         if record.is_locked:
             return Response({'error': 'Record is locked for audit.'}, status=400)
@@ -368,7 +382,7 @@ class IngestionBatchViewSet(viewsets.ReadOnlyModelViewSet):
         try:
             m = _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'])
             return IngestionBatch.objects.filter(tenant=m.tenant).order_by('-uploaded_at')
-        except PermissionError:
+        except PermissionDenied:
             return IngestionBatch.objects.none()
 
 
@@ -380,12 +394,20 @@ class PlantCodeViewSet(viewsets.ModelViewSet):
         try:
             m = _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'])
             return PlantCode.objects.filter(tenant=m.tenant)
-        except PermissionError:
+        except PermissionDenied:
             return PlantCode.objects.none()
 
     def perform_create(self, serializer):
-        m = _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'])
+        m = _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'], require_role=['admin', 'analyst'])
         serializer.save(tenant=m.tenant)
+
+    def perform_update(self, serializer):
+        _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'], require_role=['admin', 'analyst'])
+        serializer.save()
+
+    def perform_destroy(self, instance):
+        _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'], require_role=['admin', 'analyst'])
+        instance.delete()
 
 
 class EmissionFactorViewSet(viewsets.ReadOnlyModelViewSet):
@@ -400,7 +422,7 @@ class EmissionFactorViewSet(viewsets.ReadOnlyModelViewSet):
 def chatbot_view(request, tenant_slug):
     try:
         m = _get_tenant_membership(request.user, tenant_slug)
-    except PermissionError as e:
+    except PermissionDenied as e:
         return Response({'error': str(e)}, status=403)
 
     user_message = request.data.get('message', '').strip()
