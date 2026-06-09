@@ -1,0 +1,3 @@
+## 2025-05-15 - Consolidating Dashboard Aggregations
+**Learning:** The `dashboard_stats` view was suffering from high database round-trips due to multiple independent aggregation and count queries. By using Django's `Count` and `Sum` within a single `aggregate()` call with conditional filters, we can fetch all basic statistics in one go. Similarly, fetching all relevant `PlantCode` fields once and processing them in Python is more efficient than three separate database hits for countries, regions, and names.
+**Action:** Always check if multiple dashboard metrics can be combined into a single `aggregate()` call, and consider if multiple queries to the same reference table can be consolidated and filtered in-memory.
