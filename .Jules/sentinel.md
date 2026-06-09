@@ -1,0 +1,4 @@
+## 2025-05-15 - [Authorization Bypass Fix]
+**Vulnerability:** Users with the 'viewer' role could perform administrative actions (approving/rejecting records, managing plant codes, ingesting files) because endpoints only checked for authenticated tenant membership without verifying specific roles.
+**Learning:** The `_get_tenant_membership` helper function was too permissive, only checking if a membership existed. Relying on a single helper without granular role enforcement across different ViewSet actions led to widespread authorization bypass.
+**Prevention:** Always use the `require_role` parameter in `_get_tenant_membership` for any non-read-only operation. Switching to `rest_framework.exceptions.PermissionDenied` ensures that the framework handles unauthorized requests with a standard 403 Forbidden response automatically.
