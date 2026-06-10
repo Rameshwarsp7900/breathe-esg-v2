@@ -252,9 +252,21 @@ a:hover {
   box-shadow: var(--shadow-lg);
   transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.card:hover {
+.card-interactive {
+  cursor: pointer;
+  text-decoration: none;
+  color: inherit;
+  text-align: inherit;
+  font: inherit;
+  display: flex;
+}
+.card-interactive:hover, .card-interactive:focus-visible {
   transform: translateY(-3px);
   box-shadow: var(--shadow-xl);
+}
+.card-interactive:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 4px;
 }
 .card-sm {
   padding: 16px;
