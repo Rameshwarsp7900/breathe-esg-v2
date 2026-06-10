@@ -1,0 +1,3 @@
+## 2026-06-10 - Dashboard Query Consolidation
+**Learning:** The dashboard_stats view was performing 13 queries to fetch basic statistics and filter metadata. Consolidating the core EmissionRecord counts and sums into a single .aggregate() call with conditional filters reduced the query count significantly. Similarly, fetching all PlantCode metadata in one .values() call instead of multiple distinct/values_list queries reduced overhead.
+**Action:** Always check for multiple aggregations or metadata lookups on the same model in a single view and consolidate them into fewer database hits using aggregate() or values() where possible.
