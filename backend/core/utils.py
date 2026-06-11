@@ -7,6 +7,8 @@ logger = logging.getLogger(__name__)
 def custom_exception_handler(exc, context):
     response = exception_handler(exc, context)
     if response is None:
+        if isinstance(exc, PermissionError):
+            return Response({'error': str(exc)}, status=403)
         logger.exception("Unhandled exception in %s", context.get('view'))
         return Response({'error': 'Internal server error', 'detail': str(exc)}, status=500)
     if isinstance(response.data, dict) and 'detail' in response.data:
