@@ -115,11 +115,19 @@ def dashboard_stats(request, tenant_slug):
     if date_to:
         qs = qs.filter(activity_date__lte=date_to)
 
-    # Status counts
-    status_counts = {
-        r['status']: r['count']
-        for r in qs.values('status').annotate(count=Count('id'))
-    }
+    # Optimized: Consolidate multiple counts and sums into a single aggregate query
+    # Reduces query count by 3-4 and avoids multiple passes over large datasets
+    stats = qs.aggregate(
+        total_records=Count('id'),
+        total_co2e_kg=Sum('co2e_kg', filter=Q(co2e_kg__isnull=False)),
+        pending_review=Count('id', filter=Q(status='pending_review')),
+        flagged=Count('id', filter=Q(status='flagged')),
+        approved=Count('id', filter=Q(status='approved')),
+        locked=Count('id', filter=Q(status='locked')),
+        rejected=Count('id', filter=Q(status='rejected')),
+    )
+
+    total_co2e_kg = stats['total_co2e_kg'] or 0
 
     # Scope breakdown (tCO2e)
     scope_rows = (qs.filter(co2e_kg__isnull=False)
@@ -134,6 +142,8 @@ def dashboard_stats(request, tenant_slug):
                         for r in source_rows}
 
     # Flag breakdown
+    # Note: flag_codes is a JSONField, standard __len__gt doesn't always optimize well
+    # for Postgres, but for SQLite/Generic it works. Processing in Python is fine for breakdown.
     flag_breakdown = {}
     for rec in qs.filter(flag_codes__len__gt=0).values_list('flag_codes', flat=True):
         for code in rec:
@@ -152,29 +162,30 @@ def dashboard_stats(request, tenant_slug):
         for r in trend_qs
     ]
 
-    total_co2e_kg = qs.filter(co2e_kg__isnull=False).aggregate(t=Sum('co2e_kg'))['t'] or 0
-    recent_batches = IngestionBatch.objects.filter(tenant=m.tenant).order_by('-uploaded_at')[:5]
+    # Optimized: Use select_related to avoid N+1 query when serializing uploaded_by
+    recent_batches = (IngestionBatch.objects.filter(tenant=m.tenant)
+                                            .select_related('uploaded_by')
+                                            .order_by('-uploaded_at')[:5])
 
-    # Available areas & personalization details
-    available_countries = list(PlantCode.objects.filter(tenant=m.tenant).values_list('country', flat=True).distinct())
-    available_countries.extend(list(qs.values_list('country', flat=True).distinct()))
-    available_countries = sorted(list(set(c for c in available_countries if c)))
+    # Optimized: Consolidate multiple PlantCode queries into one
+    plant_data = list(PlantCode.objects.filter(tenant=m.tenant).values('code', 'name', 'country', 'region'))
 
-    available_regions = list(PlantCode.objects.filter(tenant=m.tenant).values_list('region', flat=True).distinct())
-    available_regions = sorted(list(set(r for r in available_regions if r)))
+    available_countries = sorted(list(set(
+        [p['country'] for p in plant_data if p['country']] +
+        list(qs.values_list('country', flat=True).distinct())
+    )))
+    available_countries = [c for c in available_countries if c]
 
-    available_plants = [
-        {'code': p.code, 'name': p.name}
-        for p in PlantCode.objects.filter(tenant=m.tenant)
-    ]
+    available_regions = sorted(list(set(p['region'] for p in plant_data if p['region'])))
+    available_plants = [{'code': p['code'], 'name': p['name']} for p in plant_data]
 
     return Response({
-        'total_records':  qs.count(),
-        'pending_review': status_counts.get('pending_review', 0),
-        'flagged':        status_counts.get('flagged', 0),
-        'approved':       status_counts.get('approved', 0),
-        'locked':         status_counts.get('locked', 0),
-        'rejected':       status_counts.get('rejected', 0),
+        'total_records':  stats['total_records'],
+        'pending_review': stats['pending_review'],
+        'flagged':        stats['flagged'],
+        'approved':       stats['approved'],
+        'locked':         stats['locked'],
+        'rejected':       stats['rejected'],
         'total_co2e_kg':  round(total_co2e_kg, 2),
         'total_co2e_t':   round(total_co2e_kg / 1000, 3),
         'scope_breakdown':  scope_breakdown,
