@@ -27,8 +27,10 @@ def _get_tenant_membership(user, slug, require_role=None):
         m = TenantMembership.objects.select_related('tenant').get(user=user, tenant__slug=slug)
     except TenantMembership.DoesNotExist:
         raise PermissionError("Access denied to this tenant.")
-    if require_role and m.role != require_role:
-        raise PermissionError(f"Role '{m.role}' cannot perform this action.")
+    if require_role:
+        roles = [require_role] if isinstance(require_role, str) else require_role
+        if m.role not in roles:
+            raise PermissionError(f"Role '{m.role}' cannot perform this action.")
     return m
 
 
@@ -194,6 +196,9 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated]
     serializer_class   = EmissionRecordSerializer
 
+    def _check_role(self, roles=['admin', 'analyst']):
+        _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'], require_role=roles)
+
     def _membership(self):
         try:
             return _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'])
@@ -226,6 +231,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'])
     def approve(self, request, tenant_slug=None, pk=None):
+        self._check_role()
         record = self.get_object()
         try:
             record.approve(request.user)
@@ -235,6 +241,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'])
     def flag(self, request, tenant_slug=None, pk=None):
+        self._check_role()
         record = self.get_object()
         codes = request.data.get('codes', [])
         notes = request.data.get('notes', '')
@@ -248,6 +255,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'])
     def reject(self, request, tenant_slug=None, pk=None):
+        self._check_role()
         record = self.get_object()
         try:
             record.reject(request.user, request.data.get('notes', ''))
@@ -257,9 +265,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=True, methods=['post'])
     def lock(self, request, tenant_slug=None, pk=None):
-        m = self._membership()
-        if m and m.role not in ('admin', 'analyst'):
-            return Response({'error': 'Insufficient role.'}, status=403)
+        self._check_role()
         record = self.get_object()
         try:
             record.lock(request.user)
@@ -269,6 +275,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
 
     @action(detail=False, methods=['post'])
     def bulk_approve(self, request, tenant_slug=None):
+        self._check_role()
         ids = request.data.get('ids', [])
         if not ids:
             return Response({'error': 'No IDs provided.'}, status=400)
@@ -316,6 +323,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=False, methods=['post'])
     def bulk_reject(self, request, tenant_slug=None):
         """Bulk reject selected records."""
+        self._check_role()
         ids = request.data.get('ids', [])
         notes = request.data.get('notes', '')
         if not ids:
@@ -334,6 +342,7 @@ class EmissionRecordViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=['patch'])
     def edit(self, request, tenant_slug=None, pk=None):
         """Edit raw_quantity or raw_unit with audit trail."""
+        self._check_role()
         record = self.get_object()
         if record.is_locked:
             return Response({'error': 'Record is locked for audit.'}, status=400)
@@ -376,12 +385,27 @@ class PlantCodeViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
     serializer_class   = PlantCodeSerializer
 
+    def _check_role(self, roles=['admin', 'analyst']):
+        _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'], require_role=roles)
+
     def get_queryset(self):
         try:
             m = _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'])
             return PlantCode.objects.filter(tenant=m.tenant)
         except PermissionError:
             return PlantCode.objects.none()
+
+    def create(self, request, *args, **kwargs):
+        self._check_role()
+        return super().create(request, *args, **kwargs)
+
+    def update(self, request, *args, **kwargs):
+        self._check_role()
+        return super().update(request, *args, **kwargs)
+
+    def destroy(self, request, *args, **kwargs):
+        self._check_role()
+        return super().destroy(request, *args, **kwargs)
 
     def perform_create(self, serializer):
         m = _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'])
