@@ -1,0 +1,4 @@
+## 2025-05-15 - [CRITICAL] Authorization Bypass in Emission Records & Plant Codes
+**Vulnerability:** 'Viewer' users were able to perform administrative actions (approve, reject, edit, lock, delete) on emission records and plant codes despite being restricted by the UI.
+**Learning:** Permission checks were missing at the ViewSet level for custom actions and standard model operations. Relying solely on `ReadOnlyModelViewSet` is insufficient when custom `@action(methods=['post'])` methods are added, as they don't inherit any default permission logic beyond `IsAuthenticated`.
+**Prevention:** Implement explicit role-based access control (RBAC) in the `_get_tenant_membership` helper and call it at the start of every write-capable action. Use a centralized helper to ensure consistency across the API.
