@@ -89,6 +89,12 @@ a:hover {
   background: var(--text-dim);
 }
 
+/* Accessibility */
+*:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 4px;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -252,7 +258,14 @@ a:hover {
   box-shadow: var(--shadow-lg);
   transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.card:hover {
+.card-interactive {
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  width: 100%;
+  display: block;
+}
+.card-interactive:hover, .card-interactive:focus-visible {
   transform: translateY(-3px);
   box-shadow: var(--shadow-xl);
 }
