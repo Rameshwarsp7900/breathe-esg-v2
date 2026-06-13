@@ -94,6 +94,9 @@ def dashboard_stats(request, tenant_slug):
 
     qs = EmissionRecord.objects.filter(tenant=m.tenant)
 
+    # Optimization: Fetch all plants once for both filtering and available options
+    all_plants = list(PlantCode.objects.filter(tenant=m.tenant))
+
     # Dynamic location-based personalization filters
     country_filter = request.query_params.get('country')
     region_filter = request.query_params.get('region')
@@ -102,8 +105,8 @@ def dashboard_stats(request, tenant_slug):
     if country_filter:
         qs = qs.filter(country=country_filter)
     if region_filter:
-        matching_plants = PlantCode.objects.filter(tenant=m.tenant, region=region_filter).values_list('code', flat=True)
-        qs = qs.filter(Q(plant_code__in=matching_plants) | Q(location__icontains=region_filter))
+        matching_codes = [p.code for p in all_plants if p.region == region_filter]
+        qs = qs.filter(Q(plant_code__in=matching_codes) | Q(location__icontains=region_filter))
     if plant_filter:
         qs = qs.filter(plant_code=plant_filter)
 
@@ -115,11 +118,16 @@ def dashboard_stats(request, tenant_slug):
     if date_to:
         qs = qs.filter(activity_date__lte=date_to)
 
-    # Status counts
-    status_counts = {
-        r['status']: r['count']
-        for r in qs.values('status').annotate(count=Count('id'))
-    }
+    # Optimization: Combined aggregations to reduce database round-trips
+    aggs = qs.aggregate(
+        total_records=Count('id'),
+        total_co2e_kg=Sum('co2e_kg'),
+        pending_review=Count('id', filter=Q(status='pending_review')),
+        flagged=Count('id', filter=Q(status='flagged')),
+        approved=Count('id', filter=Q(status='approved')),
+        locked=Count('id', filter=Q(status='locked')),
+        rejected=Count('id', filter=Q(status='rejected')),
+    )
 
     # Scope breakdown (tCO2e)
     scope_rows = (qs.filter(co2e_kg__isnull=False)
@@ -152,29 +160,26 @@ def dashboard_stats(request, tenant_slug):
         for r in trend_qs
     ]
 
-    total_co2e_kg = qs.filter(co2e_kg__isnull=False).aggregate(t=Sum('co2e_kg'))['t'] or 0
-    recent_batches = IngestionBatch.objects.filter(tenant=m.tenant).order_by('-uploaded_at')[:5]
+    # Optimization: use select_related to avoid N+1 queries for uploaded_by in serializer
+    recent_batches = IngestionBatch.objects.filter(tenant=m.tenant).select_related('uploaded_by').order_by('-uploaded_at')[:5]
 
-    # Available areas & personalization details
-    available_countries = list(PlantCode.objects.filter(tenant=m.tenant).values_list('country', flat=True).distinct())
-    available_countries.extend(list(qs.values_list('country', flat=True).distinct()))
-    available_countries = sorted(list(set(c for c in available_countries if c)))
+    # Available areas & personalization details (Optimized to use all_plants list)
+    available_countries_set = {p.country for p in all_plants if p.country}
+    available_countries_set.update(qs.values_list('country', flat=True).distinct())
+    available_countries = sorted(list({c for c in available_countries_set if c}))
 
-    available_regions = list(PlantCode.objects.filter(tenant=m.tenant).values_list('region', flat=True).distinct())
-    available_regions = sorted(list(set(r for r in available_regions if r)))
+    available_regions = sorted(list({p.region for p in all_plants if p.region}))
+    available_plants = [{'code': p.code, 'name': p.name} for p in all_plants]
 
-    available_plants = [
-        {'code': p.code, 'name': p.name}
-        for p in PlantCode.objects.filter(tenant=m.tenant)
-    ]
+    total_co2e_kg = aggs['total_co2e_kg'] or 0
 
     return Response({
-        'total_records':  qs.count(),
-        'pending_review': status_counts.get('pending_review', 0),
-        'flagged':        status_counts.get('flagged', 0),
-        'approved':       status_counts.get('approved', 0),
-        'locked':         status_counts.get('locked', 0),
-        'rejected':       status_counts.get('rejected', 0),
+        'total_records':  aggs['total_records'],
+        'pending_review': aggs['pending_review'],
+        'flagged':        aggs['flagged'],
+        'approved':       aggs['approved'],
+        'locked':         aggs['locked'],
+        'rejected':       aggs['rejected'],
         'total_co2e_kg':  round(total_co2e_kg, 2),
         'total_co2e_t':   round(total_co2e_kg / 1000, 3),
         'scope_breakdown':  scope_breakdown,
