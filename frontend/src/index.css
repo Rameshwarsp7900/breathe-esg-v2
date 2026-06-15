@@ -256,6 +256,28 @@ a:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-xl);
 }
+.card-interactive {
+  display: block;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  padding: 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: inherit;
+  outline: none;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card-interactive:hover,
+.card-interactive:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-xl);
+}
+.card-interactive:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 4px;
+}
 .card-sm {
   padding: 16px;
   border-radius: var(--r-lg);
