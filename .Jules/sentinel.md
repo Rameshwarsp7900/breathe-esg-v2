@@ -1,0 +1,4 @@
+## 2025-06-15 - Broken Access Control on Data Mutation Endpoints
+**Vulnerability:** Users with 'viewer' roles were able to perform sensitive data mutations (approve/edit records, create plant codes) because role checks were missing or inconsistent across API endpoints.
+**Learning:** Checking for tenant membership (`_get_tenant_membership`) is not enough for security; specific roles must be verified for all non-safe HTTP methods. ModelViewSets often require overriding `perform_create`, `perform_update`, and `perform_destroy` to enforce RBAC.
+**Prevention:** Always use a centralized helper (like the enhanced `_get_tenant_membership`) that accepts a list of allowed roles. Use a global exception handler to catch `PermissionError` and return a standard 403 Forbidden response, while also masking internal error details for 500 errors in production.
