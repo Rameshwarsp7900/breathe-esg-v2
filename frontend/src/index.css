@@ -256,6 +256,21 @@ a:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-xl);
 }
+.card-interactive {
+  cursor: pointer;
+  background: none;
+  border: none;
+  text-align: left;
+  font: inherit;
+  width: 100%;
+  display: block;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card-interactive:hover,
+.card-interactive:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-xl);
+}
 .card-sm {
   padding: 16px;
   border-radius: var(--r-lg);
@@ -277,6 +292,10 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus {
   border-color: var(--indigo);
   box-shadow: 0 0 0 3px rgba(95, 59, 246, 0.12);
+}
+:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 4px;
 }
 input::placeholder, textarea::placeholder {
   color: var(--text-dim);
