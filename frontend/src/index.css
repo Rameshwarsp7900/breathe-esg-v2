@@ -260,6 +260,54 @@ a:hover {
   padding: 16px;
   border-radius: var(--r-lg);
 }
+.card-interactive {
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  background: var(--bg-card);
+  display: block;
+  width: 100%;
+  border: 1px solid var(--border);
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card-interactive:hover, .card-interactive:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-xl);
+}
+.card-interactive:focus-visible {
+  outline: 2px solid var(--indigo);
+  outline-offset: 4px;
+}
+
+.nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--r);
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  transition: all 0.12s ease;
+  text-align: left;
+  font-family: inherit;
+}
+.nav-item:hover, .nav-item:focus-visible {
+  background: var(--bg-hover);
+  color: var(--text);
+  outline: none;
+}
+.nav-item:focus-visible {
+  box-shadow: 0 0 0 2px var(--indigo);
+}
+.nav-item.active {
+  background: var(--indigo-dim);
+  color: var(--indigo);
+  font-weight: 600;
+}
 
 /* Inputs */
 input, select, textarea {
