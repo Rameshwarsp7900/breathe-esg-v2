@@ -115,11 +115,17 @@ def dashboard_stats(request, tenant_slug):
     if date_to:
         qs = qs.filter(activity_date__lte=date_to)
 
-    # Status counts
-    status_counts = {
-        r['status']: r['count']
-        for r in qs.values('status').annotate(count=Count('id'))
-    }
+    # ⚡ OPTIMIZATION: Consolidate multiple aggregations into a single query
+    # Reduces database round-trips by combining count, status counts, and total CO2e
+    agg_data = qs.aggregate(
+        total_count=Count('id'),
+        total_co2e=Sum('co2e_kg'),
+        count_pending=Count('id', filter=Q(status='pending_review')),
+        count_flagged=Count('id', filter=Q(status='flagged')),
+        count_approved=Count('id', filter=Q(status='approved')),
+        count_locked=Count('id', filter=Q(status='locked')),
+        count_rejected=Count('id', filter=Q(status='rejected')),
+    )
 
     # Scope breakdown (tCO2e)
     scope_rows = (qs.filter(co2e_kg__isnull=False)
@@ -152,29 +158,27 @@ def dashboard_stats(request, tenant_slug):
         for r in trend_qs
     ]
 
-    total_co2e_kg = qs.filter(co2e_kg__isnull=False).aggregate(t=Sum('co2e_kg'))['t'] or 0
-    recent_batches = IngestionBatch.objects.filter(tenant=m.tenant).order_by('-uploaded_at')[:5]
+    total_co2e_kg = agg_data['total_co2e'] or 0
+    # ⚡ OPTIMIZATION: Use select_related to resolve N+1 query during IngestionBatch serialization
+    recent_batches = IngestionBatch.objects.filter(tenant=m.tenant).select_related('uploaded_by').order_by('-uploaded_at')[:5]
 
-    # Available areas & personalization details
-    available_countries = list(PlantCode.objects.filter(tenant=m.tenant).values_list('country', flat=True).distinct())
-    available_countries.extend(list(qs.values_list('country', flat=True).distinct()))
-    available_countries = sorted(list(set(c for c in available_countries if c)))
+    # ⚡ OPTIMIZATION: Consolidate multiple PlantCode queries into a single lookup
+    plant_data = list(PlantCode.objects.filter(tenant=m.tenant).values('code', 'name', 'country', 'region'))
 
-    available_regions = list(PlantCode.objects.filter(tenant=m.tenant).values_list('region', flat=True).distinct())
-    available_regions = sorted(list(set(r for r in available_regions if r)))
+    available_countries_set = set(p['country'] for p in plant_data if p['country'])
+    available_countries_set.update(qs.values_list('country', flat=True).distinct())
+    available_countries = sorted(list(c for c in available_countries_set if c))
 
-    available_plants = [
-        {'code': p.code, 'name': p.name}
-        for p in PlantCode.objects.filter(tenant=m.tenant)
-    ]
+    available_regions = sorted(list(set(p['region'] for p in plant_data if p['region'])))
+    available_plants = [{'code': p['code'], 'name': p['name']} for p in plant_data]
 
     return Response({
-        'total_records':  qs.count(),
-        'pending_review': status_counts.get('pending_review', 0),
-        'flagged':        status_counts.get('flagged', 0),
-        'approved':       status_counts.get('approved', 0),
-        'locked':         status_counts.get('locked', 0),
-        'rejected':       status_counts.get('rejected', 0),
+        'total_records':  agg_data['total_count'] or 0,
+        'pending_review': agg_data['count_pending'] or 0,
+        'flagged':        agg_data['count_flagged'] or 0,
+        'approved':       agg_data['count_approved'] or 0,
+        'locked':         agg_data['count_locked'] or 0,
+        'rejected':       agg_data['count_rejected'] or 0,
         'total_co2e_kg':  round(total_co2e_kg, 2),
         'total_co2e_t':   round(total_co2e_kg / 1000, 3),
         'scope_breakdown':  scope_breakdown,
