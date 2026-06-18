@@ -1,0 +1,3 @@
+## 2025-05-15 - Dashboard Query Consolidation
+**Learning:** Multiple separate aggregations (`Count`, `Sum`) and metadata lookups (`PlantCode` fields) on the same base queryset/model can be consolidated into a single `aggregate()` or `values()` call to drastically reduce database round-trips. In this codebase, the dashboard query count was reduced from 18 to 9 by applying this pattern and fixing a hidden N+1 in the recent batches serialization.
+**Action:** Always check for repeated `.filter().count()` or `.filter().values_list()` on the same model within a single view and consolidate them using `aggregate(Count(..., filter=Q(...)))` or a single in-memory processed `values()` list.
