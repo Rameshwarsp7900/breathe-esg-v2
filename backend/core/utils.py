@@ -5,6 +5,8 @@ from rest_framework.response import Response
 logger = logging.getLogger(__name__)
 
 def custom_exception_handler(exc, context):
+    if isinstance(exc, PermissionError):
+        return Response({'error': str(exc)}, status=403)
     response = exception_handler(exc, context)
     if response is None:
         logger.exception("Unhandled exception in %s", context.get('view'))
