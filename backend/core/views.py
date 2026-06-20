@@ -2,17 +2,16 @@ import logging
 from django.contrib.auth import authenticate
 from django.db.models import Sum, Count, Q
 from django.middleware.csrf import get_token
-from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from rest_framework import viewsets, status
+from rest_framework import viewsets
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 
-from .models import (Tenant, TenantMembership, IngestionBatch,
+from .models import (TenantMembership, IngestionBatch,
                      EmissionRecord, PlantCode, EmissionFactor)
-from .serializers import (TenantSerializer, IngestionBatchSerializer,
+from .serializers import (IngestionBatchSerializer,
                            EmissionRecordSerializer, UserSerializer,
                            PlantCodeSerializer, EmissionFactorSerializer)
 
@@ -115,11 +114,19 @@ def dashboard_stats(request, tenant_slug):
     if date_to:
         qs = qs.filter(activity_date__lte=date_to)
 
-    # Status counts
-    status_counts = {
-        r['status']: r['count']
-        for r in qs.values('status').annotate(count=Count('id'))
-    }
+    # Performance Optimization: Consolidate multiple aggregations into a single query
+    # and reduce database round-trips for metadata.
+    agg_results = qs.aggregate(
+        total_records=Count('id'),
+        total_co2e_kg=Sum('co2e_kg'),
+        pending_review=Count('id', filter=Q(status='pending_review')),
+        flagged=Count('id', filter=Q(status='flagged')),
+        approved=Count('id', filter=Q(status='approved')),
+        locked=Count('id', filter=Q(status='locked')),
+        rejected=Count('id', filter=Q(status='rejected')),
+    )
+    total_records = agg_results['total_records']
+    total_co2e_kg = agg_results['total_co2e_kg'] or 0
 
     # Scope breakdown (tCO2e)
     scope_rows = (qs.filter(co2e_kg__isnull=False)
@@ -152,29 +159,31 @@ def dashboard_stats(request, tenant_slug):
         for r in trend_qs
     ]
 
-    total_co2e_kg = qs.filter(co2e_kg__isnull=False).aggregate(t=Sum('co2e_kg'))['t'] or 0
-    recent_batches = IngestionBatch.objects.filter(tenant=m.tenant).order_by('-uploaded_at')[:5]
+    recent_batches = IngestionBatch.objects.filter(tenant=m.tenant).select_related('uploaded_by').order_by('-uploaded_at')[:5]
 
-    # Available areas & personalization details
-    available_countries = list(PlantCode.objects.filter(tenant=m.tenant).values_list('country', flat=True).distinct())
-    available_countries.extend(list(qs.values_list('country', flat=True).distinct()))
-    available_countries = sorted(list(set(c for c in available_countries if c)))
+    # Available areas & personalization details: Consolidate PlantCode queries
+    plant_qs = PlantCode.objects.filter(tenant=m.tenant).values('code', 'name', 'country', 'region')
+    plant_data = list(plant_qs)
 
-    available_regions = list(PlantCode.objects.filter(tenant=m.tenant).values_list('region', flat=True).distinct())
-    available_regions = sorted(list(set(r for r in available_regions if r)))
+    available_countries = {p['country'] for p in plant_data if p['country']}
+    # Still need to check records for any countries not in plant codes
+    available_countries.update(c for c in qs.values_list('country', flat=True).distinct() if c)
+    available_countries = sorted(list(available_countries))
+
+    available_regions = sorted(list(set(p['region'] for p in plant_data if p['region'])))
 
     available_plants = [
-        {'code': p.code, 'name': p.name}
-        for p in PlantCode.objects.filter(tenant=m.tenant)
+        {'code': p['code'], 'name': p['name']}
+        for p in plant_data
     ]
 
     return Response({
-        'total_records':  qs.count(),
-        'pending_review': status_counts.get('pending_review', 0),
-        'flagged':        status_counts.get('flagged', 0),
-        'approved':       status_counts.get('approved', 0),
-        'locked':         status_counts.get('locked', 0),
-        'rejected':       status_counts.get('rejected', 0),
+        'total_records':  total_records,
+        'pending_review': agg_results['pending_review'],
+        'flagged':        agg_results['flagged'],
+        'approved':       agg_results['approved'],
+        'locked':         agg_results['locked'],
+        'rejected':       agg_results['rejected'],
         'total_co2e_kg':  round(total_co2e_kg, 2),
         'total_co2e_t':   round(total_co2e_kg / 1000, 3),
         'scope_breakdown':  scope_breakdown,
@@ -367,7 +376,8 @@ class IngestionBatchViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         try:
             m = _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'])
-            return IngestionBatch.objects.filter(tenant=m.tenant).order_by('-uploaded_at')
+            # Performance Optimization: select_related('uploaded_by') to prevent N+1 queries during serialization
+            return IngestionBatch.objects.filter(tenant=m.tenant).select_related('uploaded_by').order_by('-uploaded_at')
         except PermissionError:
             return IngestionBatch.objects.none()
 
