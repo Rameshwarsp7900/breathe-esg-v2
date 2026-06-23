@@ -20,3 +20,4 @@ frontend/.env.production
 # OS
 .DS_Store
 *.log
+pnpm-lock.yaml

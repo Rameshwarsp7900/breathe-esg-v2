@@ -73,35 +73,16 @@ export default function Sidebar({ page, setPage }) {
         {NAV.map(item => {
           const active = page === item.key;
           return (
-            <button 
-              key={item.key} 
-              onClick={() => setPage(item.key)} 
-              style={{
-                width: '100%', display: 'flex', alignItems: 'center', gap: 10,
-                padding: '10px 14px', borderRadius: 'var(--r)', border: 'none',
-                background: active ? 'var(--indigo-dim)' : 'transparent',
-                color: active ? 'var(--indigo)' : 'var(--text-muted)',
-                cursor: 'pointer', fontSize: 13, fontWeight: active ? 600 : 400,
-                transition: 'all 0.12s ease', textAlign: 'left',
-                fontFamily: 'var(--font)',
-              }}
-              onMouseEnter={e => {
-                if (!active) {
-                  e.currentTarget.style.background = 'var(--bg-hover)';
-                  e.currentTarget.style.color = 'var(--text)';
-                }
-              }}
-              onMouseLeave={e => {
-                if (!active) {
-                  e.currentTarget.style.background = 'transparent';
-                  e.currentTarget.style.color = 'var(--text-muted)';
-                }
-              }}
+            <button
+              key={item.key}
+              onClick={() => setPage(item.key)}
+              className={`nav-item ${active ? 'active' : ''}`}
+              aria-current={active ? 'page' : undefined}
             >
-              <span style={{ 
-                fontSize: 16, width: 20, textAlign: 'center', 
-                color: active ? 'var(--indigo)' : 'var(--text-dim)', 
-                opacity: active ? 1 : 0.8 
+              <span style={{
+                fontSize: 16, width: 20, textAlign: 'center',
+                color: active ? 'var(--indigo)' : 'var(--text-dim)',
+                opacity: active ? 1 : 0.8
               }}>
                 {item.icon}
               </span>
