@@ -32,42 +32,68 @@ const FACTOR_OPTS = [
 
 function StatCard({ label, value, sub, color, bg, onClick }) {
   const isLong = value && value.toString().length > 9;
+  const Component = onClick ? 'button' : 'div';
   return (
-    <div
-      className="card card-sm"
+    <Component
+      className={`card card-sm ${onClick ? 'card-interactive' : ''}`}
       onClick={onClick}
+      type={onClick ? 'button' : undefined}
       style={{
         background: bg || '#ffffff',
         border: '1px solid var(--border)',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
-        cursor: onClick ? 'pointer' : 'default',
-        transition: 'transform 0.12s, box-shadow 0.12s',
-        ...(onClick ? { ':hover': { transform: 'translateY(-2px)' } } : {}),
+        textAlign: 'left',
+        width: '100%',
       }}
-      onMouseEnter={e => { if (onClick) e.currentTarget.style.transform = 'translateY(-2px)'; if (onClick) e.currentTarget.style.boxShadow = 'var(--shadow-lg)'; }}
-      onMouseLeave={e => { if (onClick) e.currentTarget.style.transform = ''; if (onClick) e.currentTarget.style.boxShadow = ''; }}
     >
       <div>
-        <div style={{ fontSize: 10, color: 'var(--text-dim)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6, fontWeight: 600 }}>
+        <div
+          style={{
+            fontSize: 10,
+            color: 'var(--text-dim)',
+            textTransform: 'uppercase',
+            letterSpacing: '.08em',
+            marginBottom: 6,
+            fontWeight: 600,
+          }}
+        >
           {label}
           {onClick && <span style={{ marginLeft: 4, opacity: 0.5, fontSize: 9 }}>↗</span>}
         </div>
-        <div style={{
-          fontSize: isLong ? 17 : 23,
-          fontWeight: 700,
-          color: color || 'var(--text)',
-          fontFamily: 'var(--font)',
-          letterSpacing: '-0.03em',
-          lineHeight: 1.1,
-          whiteSpace: 'nowrap',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis'
-        }} title={String(value)}>{value}</div>
+        <div
+          style={{
+            fontSize: isLong ? 17 : 23,
+            fontWeight: 700,
+            color: color || 'var(--text)',
+            fontFamily: 'var(--font)',
+            letterSpacing: '-0.03em',
+            lineHeight: 1.1,
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+          title={String(value)}
+        >
+          {value}
+        </div>
       </div>
-      {sub && <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 8, display: 'flex', alignItems: 'center', gap: 4 }}>{sub}</div>}
-    </div>
+      {sub && (
+        <div
+          style={{
+            fontSize: 11,
+            color: 'var(--text-muted)',
+            marginTop: 8,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+          }}
+        >
+          {sub}
+        </div>
+      )}
+    </Component>
   );
 }
 
