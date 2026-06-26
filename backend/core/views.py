@@ -6,9 +6,10 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import viewsets, status
 from rest_framework.authtoken.models import Token
-from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
 
 from .models import (Tenant, TenantMembership, IngestionBatch,
                      EmissionRecord, PlantCode, EmissionFactor)
@@ -50,6 +51,7 @@ def csrf_view(request):
 @csrf_exempt
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([AnonRateThrottle])
 def login_view(request):
     username = request.data.get('username', '').strip()
     password = request.data.get('password', '')
