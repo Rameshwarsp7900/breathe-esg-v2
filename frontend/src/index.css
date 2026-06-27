@@ -256,6 +256,18 @@ a:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-xl);
 }
+.card-interactive {
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.card-interactive:hover, .card-interactive:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-xl);
+}
+.btn:focus-visible, .card-interactive:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--indigo);
+}
 .card-sm {
   padding: 16px;
   border-radius: var(--r-lg);
