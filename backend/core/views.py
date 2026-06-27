@@ -115,11 +115,17 @@ def dashboard_stats(request, tenant_slug):
     if date_to:
         qs = qs.filter(activity_date__lte=date_to)
 
-    # Status counts
-    status_counts = {
-        r['status']: r['count']
-        for r in qs.values('status').annotate(count=Count('id'))
-    }
+    # Optimized aggregations: Consolidate multiple queries into one aggregate call
+    # This reduces queries for status counts and total CO2e from 2 down to 1.
+    metrics = qs.aggregate(
+        total_count=Count('id'),
+        pending_review=Count('id', filter=Q(status='pending_review')),
+        flagged=Count('id', filter=Q(status='flagged')),
+        approved=Count('id', filter=Q(status='approved')),
+        locked=Count('id', filter=Q(status='locked')),
+        rejected=Count('id', filter=Q(status='rejected')),
+        total_co2e_kg=Sum('co2e_kg')
+    )
 
     # Scope breakdown (tCO2e)
     scope_rows = (qs.filter(co2e_kg__isnull=False)
@@ -133,7 +139,7 @@ def dashboard_stats(request, tenant_slug):
     source_breakdown = {r['source_type']: round((r['total'] or 0) / 1000, 3)
                         for r in source_rows}
 
-    # Flag breakdown
+    # Flag breakdown - POTENTIAL BOTTLENECK: This still iterates in Python for JSONField flags
     flag_breakdown = {}
     for rec in qs.filter(flag_codes__len__gt=0).values_list('flag_codes', flat=True):
         for code in rec:
@@ -152,29 +158,35 @@ def dashboard_stats(request, tenant_slug):
         for r in trend_qs
     ]
 
-    total_co2e_kg = qs.filter(co2e_kg__isnull=False).aggregate(t=Sum('co2e_kg'))['t'] or 0
-    recent_batches = IngestionBatch.objects.filter(tenant=m.tenant).order_by('-uploaded_at')[:5]
+    # Optimization: Use select_related to avoid N+1 queries when serializing batches
+    recent_batches = (IngestionBatch.objects.filter(tenant=m.tenant)
+                      .select_related('uploaded_by')
+                      .order_by('-uploaded_at')[:5])
 
     # Available areas & personalization details
-    available_countries = list(PlantCode.objects.filter(tenant=m.tenant).values_list('country', flat=True).distinct())
-    available_countries.extend(list(qs.values_list('country', flat=True).distinct()))
-    available_countries = sorted(list(set(c for c in available_countries if c)))
+    # Optimization: Combine PlantCode lookups for countries and regions into a single values() query
+    plant_data = PlantCode.objects.filter(tenant=m.tenant).values('country', 'region', 'code', 'name')
 
-    available_regions = list(PlantCode.objects.filter(tenant=m.tenant).values_list('region', flat=True).distinct())
-    available_regions = sorted(list(set(r for r in available_regions if r)))
+    available_countries = set(p['country'] for p in plant_data if p['country'])
+    available_countries.update(qs.values_list('country', flat=True).distinct())
+    available_countries = sorted(c for c in available_countries if c)
+
+    available_regions = sorted(set(p['region'] for p in plant_data if p['region']))
 
     available_plants = [
-        {'code': p.code, 'name': p.name}
-        for p in PlantCode.objects.filter(tenant=m.tenant)
+        {'code': p['code'], 'name': p['name']}
+        for p in plant_data
     ]
 
+    total_co2e_kg = metrics['total_co2e_kg'] or 0
+
     return Response({
-        'total_records':  qs.count(),
-        'pending_review': status_counts.get('pending_review', 0),
-        'flagged':        status_counts.get('flagged', 0),
-        'approved':       status_counts.get('approved', 0),
-        'locked':         status_counts.get('locked', 0),
-        'rejected':       status_counts.get('rejected', 0),
+        'total_records':  metrics['total_count'],
+        'pending_review': metrics['pending_review'],
+        'flagged':        metrics['flagged'],
+        'approved':       metrics['approved'],
+        'locked':         metrics['locked'],
+        'rejected':       metrics['rejected'],
         'total_co2e_kg':  round(total_co2e_kg, 2),
         'total_co2e_t':   round(total_co2e_kg / 1000, 3),
         'scope_breakdown':  scope_breakdown,
@@ -367,7 +379,11 @@ class IngestionBatchViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self):
         try:
             m = _get_tenant_membership(self.request.user, self.kwargs['tenant_slug'])
-            return IngestionBatch.objects.filter(tenant=m.tenant).order_by('-uploaded_at')
+            # Optimization: Added select_related('uploaded_by') to prevent N+1 query
+            # when accessing uploaded_by_name in the serializer.
+            return (IngestionBatch.objects.filter(tenant=m.tenant)
+                    .select_related('uploaded_by')
+                    .order_by('-uploaded_at'))
         except PermissionError:
             return IngestionBatch.objects.none()
 
