@@ -83,7 +83,7 @@ function DetailPanel({ record: r, slug, onClose, onAction }) {
             <span style={{ fontSize:14, fontWeight:600 }}>{r.category}</span>
             <StatusBadge status={r.status}/>
           </div>
-          <button onClick={onClose} style={{ background:'none', border:'none', color:'var(--text-muted)',
+          <button onClick={onClose} aria-label="Close" style={{ background:'none', border:'none', color:'var(--text-muted)',
                   cursor:'pointer', fontSize:18, lineHeight:1, padding:'2px 4px' }}>✕</button>
         </div>
 

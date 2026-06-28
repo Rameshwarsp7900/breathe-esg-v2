@@ -108,6 +108,10 @@ a:hover {
 .btn:active {
   transform: scale(0.97);
 }
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--indigo);
+}
 .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
@@ -259,6 +263,22 @@ a:hover {
 .card-sm {
   padding: 16px;
   border-radius: var(--r-lg);
+}
+
+.card-interactive {
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  outline: none;
+  text-align: left;
+  font-family: inherit;
+}
+.card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-xl);
+}
+.card-interactive:focus-visible {
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--indigo);
+  transform: translateY(-2px);
 }
 
 /* Inputs */
