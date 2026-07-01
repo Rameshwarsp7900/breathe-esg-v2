@@ -52,6 +52,11 @@
   --shadow-xl: 0 20px 25px -5px rgba(95, 59, 246, 0.03), 0 10px 10px -5px rgba(0, 0, 0, 0.02);
 }
 
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--card-bg, var(--bg-card)), 0 0 0 4px var(--indigo);
+}
+
 html {
   font-size: 14px;
 }
@@ -259,6 +264,27 @@ a:hover {
 .card-sm {
   padding: 16px;
   border-radius: var(--r-lg);
+}
+
+.card-interactive {
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+.card-interactive:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--border-mid) !important;
+}
+.card-interactive:active {
+  transform: translateY(0);
+}
+
+/* Reset for button-based cards */
+button.card {
+  appearance: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
 }
 
 /* Inputs */
