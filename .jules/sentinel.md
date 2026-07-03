@@ -1,0 +1,4 @@
+## 2024-07-03 - [Inconsistent RBAC and Exception Masking]
+**Vulnerability:** 'Viewer' role users could perform sensitive actions (approve, edit, ingest, chatbot) due to missing role checks in multiple viewsets and functions. Additionally, failed authorization checks often resulted in 500 errors instead of 403 because of unhandled `PermissionError` in the custom exception handler.
+**Learning:** Centralizing auth logic in a helper like `_get_tenant_membership` is only effective if it's consistently called with the correct `require_role`. DRF's default exception handler doesn't map the standard Python `PermissionError` to a 403 response; it must be explicitly handled in the `custom_exception_handler`.
+**Prevention:** Always use the enhanced `_get_tenant_membership(..., require_role=[...])` for any mutative action or sensitive proxy view. Ensure the global `custom_exception_handler` catches `PermissionError` to fail securely and provide appropriate client feedback.
