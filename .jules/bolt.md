@@ -1,0 +1,3 @@
+## 2025-05-15 - Dashboard Stats Optimization
+**Learning:** Consolidating multiple `Count` and `Sum` aggregations with conditional filters (`Q` objects) into a single `.aggregate()` call significantly reduces database round-trips. Additionally, fetching related models once and processing them in Python can be faster than multiple `.distinct()` database calls for multi-tenant data where the record count for filter options is relatively small.
+**Action:** Always check for opportunities to combine `queryset.count()` and `queryset.aggregate()` calls into a single database hit. Use `select_related` on any queryset that will be serialized if the serializer accesses foreign key attributes.
