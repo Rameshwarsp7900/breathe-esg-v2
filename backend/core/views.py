@@ -528,11 +528,10 @@ However, I can still analyze your **{m.tenant.name}** sustainability data! Here 
             'error': 'Failed to communicate with Mistral API.',
             'detail': f"Mistral API returned status code {e.code}. Make sure your API key is valid."
         }, status=400)
-    except Exception as e:
+    except Exception:
         logger.exception("Chatbot request exception")
         return Response({
-            'error': 'AI request failed.',
-            'detail': str(e)
+            'error': 'AI request failed.'
         }, status=500)
 
 
