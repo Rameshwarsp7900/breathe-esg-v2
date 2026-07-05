@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, AreaChart, Area, CartesianGrid, Legend } from 'recharts';
 import { tenantAPI } from '../api';
 import { useAuth } from '../context/AuthContext';
@@ -167,39 +167,64 @@ export default function Dashboard({ setPage, goToReview }) {
     document.body.removeChild(link);
   };
 
+  const scopeData = useMemo(() => Object.entries(stats?.scope_breakdown || {}).map(([k, v]) => ({
+    name: SCOPE_LABELS[k] || k, value: v, color: SCOPE_COLORS[k] || '#94a3b8',
+  })), [stats?.scope_breakdown]);
+  
+  const sourceData = useMemo(() => Object.entries(stats?.source_breakdown || {})
+    .map(([k, v]) => ({ name: SOURCE_LABELS[k] || k, value: v }))
+    .sort((a, b) => b.value - a.value), [stats?.source_breakdown]);
+    
+  const flagData = useMemo(() => Object.entries(stats?.flag_breakdown || {})
+    .map(([k, v]) => ({ name: FLAG_LABELS[k] || k, count: v }))
+    .sort((a, b) => b.count - a.count), [stats?.flag_breakdown]);
+
+  // Parse time series monthly trend data
+  const trendData = useMemo(() => {
+    const months = [...new Set((stats?.monthly_trend || []).map(r => r.month))].sort();
+    return months.map(m => {
+      const row = { month: m };
+
+      FACTOR_OPTS.forEach(opt => {
+        row[opt.value] = 0;
+      });
+
+      (stats?.monthly_trend || []).filter(r => r.month === m).forEach(r => {
+        row[`scope${r.scope}`] = (row[`scope${r.scope}`] || 0) + r.co2e_t;
+        if (r.source_type) {
+          row[r.source_type] = (row[r.source_type] || 0) + r.co2e_t;
+        }
+      });
+      return row;
+    });
+  }, [stats?.monthly_trend]);
+
+  // SBTi Decarbonization Projection Maths
+  const simulationResult = useMemo(() => {
+    const baseline = stats?.total_co2e_t || 0;
+    let reductionPercent = 0;
+    if (optFleet) reductionPercent += 15;
+    if (optSolar) reductionPercent += 25;
+    if (optTravel) reductionPercent += 10;
+    if (optGrid) reductionPercent += 30;
+
+    const simulationData = [
+      { year: '2026 (Base)', projected: baseline, sbti: baseline },
+      { year: '2027', projected: baseline * (1 - (reductionPercent * 0.2) / 100), sbti: baseline * 0.958 },
+      { year: '2028', projected: baseline * (1 - (reductionPercent * 0.4) / 100), sbti: baseline * 0.916 },
+      { year: '2029', projected: baseline * (1 - (reductionPercent * 0.7) / 100), sbti: baseline * 0.874 },
+      { year: '2030 (Target)', projected: baseline * (1 - reductionPercent / 100), sbti: baseline * 0.832 },
+    ];
+
+    const targetAchieved = baseline * (1 - reductionPercent / 100) <= baseline * 0.832;
+    return { simulationData, targetAchieved };
+  }, [stats?.total_co2e_t, optFleet, optSolar, optTravel, optGrid]);
+
+  const { simulationData, targetAchieved } = simulationResult;
+
   if (loading && !stats) return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: 400 }}><div className="spinner" style={{ width: 32, height: 32 }}/></div>;
   if (err) return <div style={{ padding: 40 }} className="alert alert-error">{err}</div>;
   if (!stats) return null;
-
-  const scopeData = Object.entries(stats.scope_breakdown || {}).map(([k, v]) => ({
-    name: SCOPE_LABELS[k] || k, value: v, color: SCOPE_COLORS[k] || '#94a3b8',
-  }));
-  
-  const sourceData = Object.entries(stats.source_breakdown || {})
-    .map(([k, v]) => ({ name: SOURCE_LABELS[k] || k, value: v }))
-    .sort((a, b) => b.value - a.value);
-    
-  const flagData = Object.entries(stats.flag_breakdown || {})
-    .map(([k, v]) => ({ name: FLAG_LABELS[k] || k, count: v }))
-    .sort((a, b) => b.count - a.count);
-
-  // Parse time series monthly trend data
-  const months = [...new Set((stats.monthly_trend || []).map(r => r.month))].sort();
-  const trendData = months.map(m => {
-    const row = { month: m };
-    
-    FACTOR_OPTS.forEach(opt => {
-      row[opt.value] = 0;
-    });
-
-    (stats.monthly_trend || []).filter(r => r.month === m).forEach(r => {
-      row[`scope${r.scope}`] = (row[`scope${r.scope}`] || 0) + r.co2e_t;
-      if (r.source_type) {
-        row[r.source_type] = (row[r.source_type] || 0) + r.co2e_t;
-      }
-    });
-    return row;
-  });
 
   const reviewNeeded = (stats.pending_review || 0) + (stats.flagged || 0);
 
@@ -216,24 +241,6 @@ export default function Dashboard({ setPage, goToReview }) {
     const opt3 = FACTOR_OPTS.find(o => o.value === factor3) || FACTOR_OPTS[2];
     selectedOpts.push(opt3);
   }
-
-  // SBTi Decarbonization Projection Maths
-  const baseline = stats.total_co2e_t || 0;
-  let reductionPercent = 0;
-  if (optFleet) reductionPercent += 15;
-  if (optSolar) reductionPercent += 25;
-  if (optTravel) reductionPercent += 10;
-  if (optGrid) reductionPercent += 30;
-
-  const simulationData = [
-    { year: '2026 (Base)', projected: baseline, sbti: baseline },
-    { year: '2027', projected: baseline * (1 - (reductionPercent * 0.2) / 100), sbti: baseline * 0.958 },
-    { year: '2028', projected: baseline * (1 - (reductionPercent * 0.4) / 100), sbti: baseline * 0.916 },
-    { year: '2029', projected: baseline * (1 - (reductionPercent * 0.7) / 100), sbti: baseline * 0.874 },
-    { year: '2030 (Target)', projected: baseline * (1 - reductionPercent / 100), sbti: baseline * 0.832 },
-  ];
-
-  const targetAchieved = baseline * (1 - reductionPercent / 100) <= baseline * 0.832;
 
   return (
     <div className="fade-in" style={{ padding: '24px 28px', maxWidth: 1200, margin: '0 auto' }}>
