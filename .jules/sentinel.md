@@ -1,0 +1,4 @@
+## 2025-07-06 - [RBAC Gaps and Information Leakage]
+**Vulnerability:** Found that sensitive actions in `EmissionRecordViewSet` (approve, flag, reject, edit) were missing RBAC checks, allowing 'viewer' roles to modify data. Also, 500 error responses were leaking raw exception strings via the `detail` field.
+**Learning:** The application used a central `_get_tenant_membership` helper, but it wasn't consistently used for role enforcement across all state-changing actions. Custom exception handling was overly verbose, prioritising debugging over security in error responses.
+**Prevention:** Standardize role enforcement by using the enhanced `_get_tenant_membership` helper for all sensitive actions. Ensure the global `custom_exception_handler` and view-specific error blocks do not expose internal exception details to the client.
