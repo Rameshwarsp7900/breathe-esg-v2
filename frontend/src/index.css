@@ -89,6 +89,14 @@ a:hover {
   background: var(--text-dim);
 }
 
+/* Global Focus Styles */
+:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--indigo);
+  transition: box-shadow 0.15s ease;
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -255,6 +263,15 @@ a:hover {
 .card:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-xl);
+}
+.card-interactive {
+  cursor: pointer;
+  transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.card-interactive:hover, .card-interactive:focus-visible {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-xl);
+  outline: none;
 }
 .card-sm {
   padding: 16px;
