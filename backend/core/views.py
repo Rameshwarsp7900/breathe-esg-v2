@@ -6,8 +6,9 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from rest_framework import viewsets, status
 from rest_framework.authtoken.models import Token
-from rest_framework.decorators import action, api_view, permission_classes
+from rest_framework.decorators import action, api_view, permission_classes, throttle_classes
 from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.throttling import ScopedRateThrottle, UserRateThrottle, AnonRateThrottle
 from rest_framework.response import Response
 
 from .models import (Tenant, TenantMembership, IngestionBatch,
@@ -47,9 +48,16 @@ def csrf_view(request):
     return Response({'csrfToken': get_token(request)})
 
 
+class LoginRateThrottle(ScopedRateThrottle):
+    scope = 'login'
+
+class ChatbotRateThrottle(ScopedRateThrottle):
+    scope = 'chatbot'
+
 @csrf_exempt
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@throttle_classes([LoginRateThrottle, AnonRateThrottle, UserRateThrottle])
 def login_view(request):
     username = request.data.get('username', '').strip()
     password = request.data.get('password', '')
@@ -397,6 +405,7 @@ class EmissionFactorViewSet(viewsets.ReadOnlyModelViewSet):
 # ── AI Chatbot Proxy ─────────────────────────────────────────────────────────
 
 @api_view(['POST'])
+@throttle_classes([ChatbotRateThrottle, UserRateThrottle])
 def chatbot_view(request, tenant_slug):
     try:
         m = _get_tenant_membership(request.user, tenant_slug)
@@ -531,8 +540,7 @@ However, I can still analyze your **{m.tenant.name}** sustainability data! Here 
     except Exception as e:
         logger.exception("Chatbot request exception")
         return Response({
-            'error': 'AI request failed.',
-            'detail': str(e)
+            'error': 'AI request failed.'
         }, status=500)
 
 
