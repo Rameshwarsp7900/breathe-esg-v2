@@ -56,6 +56,12 @@ html {
   font-size: 14px;
 }
 
+:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--bg-card), 0 0 0 4px var(--indigo);
+}
+
 body {
   font-family: var(--font);
   background: var(--bg);
@@ -255,6 +261,22 @@ a:hover {
 .card:hover {
   transform: translateY(-3px);
   box-shadow: var(--shadow-xl);
+}
+.card-interactive {
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  user-select: none;
+  text-align: left;
+  width: 100%;
+}
+.card-interactive:hover, .card-interactive:focus-visible {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: var(--shadow-xl);
+  border-color: var(--indigo-dim);
+  outline: none;
+}
+.card-interactive:active {
+  transform: translateY(-1px) scale(0.99);
 }
 .card-sm {
   padding: 16px;
